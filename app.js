@@ -70,6 +70,7 @@ let timerSeconds = 0;
 let deferredInstallPrompt = null;
 let musicOn = false;
 let nutritionChartRange = '7d'; // '7d' | '30d' | 'monthly'
+let editingMacroKey = null; // 'calories' | 'protein' | 'carbs' | 'fat' | null
 
 // ── Innovative Energy Flow Canvas (Harmonic Waves + Glowing Circuit Nodes) ──
 const energyCanvas = document.getElementById('energy-canvas');
@@ -737,13 +738,25 @@ function computeNutritionDay(dateStr) {
 
   const mealsTotal = plan.meals.length || 1;
   const waterMl = entry.waterMl || 0;
+  const custom = entry.customMacros || {};
+  const finalCalories = typeof custom.calories === 'number' ? custom.calories : calories;
+  const finalProtein = typeof custom.protein === 'number' ? custom.protein : protein;
+  const finalCarbs = typeof custom.carbs === 'number' ? custom.carbs : carbs;
+  const finalFat = typeof custom.fat === 'number' ? custom.fat : fat;
+
   return {
     date: dateStr,
     mode,
-    calories,
-    protein,
-    carbs,
-    fat,
+    calories: finalCalories,
+    protein: finalProtein,
+    carbs: finalCarbs,
+    fat: finalFat,
+    hasCustom: {
+      calories: typeof custom.calories === 'number',
+      protein: typeof custom.protein === 'number',
+      carbs: typeof custom.carbs === 'number',
+      fat: typeof custom.fat === 'number'
+    },
     targetCalories: plan.calories,
     targetProtein: plan.protein,
     targetCarbs: plan.carbs,
@@ -855,11 +868,45 @@ function renderNutritionTab() {
     </div>
 
     <div class="macro-grid">
-      <div class="macro-box"><strong>${todaySummary.calories}<small style="font-size:11px;font-weight:500;color:var(--text-muted)">/${plan.calories}</small></strong><span>kcal</span></div>
-      <div class="macro-box"><strong style="color:var(--accent)">${todaySummary.protein}<small style="font-size:11px;font-weight:500;color:var(--text-muted)">/${plan.protein}g</small></strong><span>Protein</span></div>
-      <div class="macro-box"><strong>${todaySummary.carbs}<small style="font-size:11px;font-weight:500;color:var(--text-muted)">/${plan.carbs}g</small></strong><span>Karb</span></div>
-      <div class="macro-box"><strong>${todaySummary.fat}<small style="font-size:11px;font-weight:500;color:var(--text-muted)">/${plan.fat}g</small></strong><span>Yağ</span></div>
+      <div class="macro-box editable ${editingMacroKey === 'calories' ? 'is-editing' : ''} ${todaySummary.hasCustom.calories ? 'is-custom' : ''}" data-macro-edit="calories" role="button" tabindex="0" title="Düzenlemek için tıklayın">
+        <strong>${todaySummary.calories}<small style="font-size:11px;font-weight:500;color:var(--text-muted)">/${plan.calories}</small></strong>
+        <span>kcal ✎</span>
+      </div>
+      <div class="macro-box editable ${editingMacroKey === 'protein' ? 'is-editing' : ''} ${todaySummary.hasCustom.protein ? 'is-custom' : ''}" data-macro-edit="protein" role="button" tabindex="0" title="Düzenlemek için tıklayın">
+        <strong style="color:var(--accent)">${todaySummary.protein}<small style="font-size:11px;font-weight:500;color:var(--text-muted)">/${plan.protein}g</small></strong>
+        <span>Protein ✎</span>
+      </div>
+      <div class="macro-box editable ${editingMacroKey === 'carbs' ? 'is-editing' : ''} ${todaySummary.hasCustom.carbs ? 'is-custom' : ''}" data-macro-edit="carbs" role="button" tabindex="0" title="Düzenlemek için tıklayın">
+        <strong>${todaySummary.carbs}<small style="font-size:11px;font-weight:500;color:var(--text-muted)">/${plan.carbs}g</small></strong>
+        <span>Karb ✎</span>
+      </div>
+      <div class="macro-box editable ${editingMacroKey === 'fat' ? 'is-editing' : ''} ${todaySummary.hasCustom.fat ? 'is-custom' : ''}" data-macro-edit="fat" role="button" tabindex="0" title="Düzenlemek için tıklayın">
+        <strong>${todaySummary.fat}<small style="font-size:11px;font-weight:500;color:var(--text-muted)">/${plan.fat}g</small></strong>
+        <span>Yağ ✎</span>
+      </div>
     </div>
+
+    ${editingMacroKey ? (() => {
+      const meta = {
+        calories: { label: 'Kalori (kcal)', val: todaySummary.calories },
+        protein: { label: 'Protein (g)', val: todaySummary.protein },
+        carbs: { label: 'Karbonhidrat (g)', val: todaySummary.carbs },
+        fat: { label: 'Yağ (g)', val: todaySummary.fat }
+      }[editingMacroKey];
+      return `
+        <div class="macro-edit-bar">
+          <div class="macro-edit-head">
+            <span>Bugün Alınan ${meta.label}</span>
+            <button type="button" class="macro-edit-close" id="macro-edit-cancel" aria-label="Kapat">✕</button>
+          </div>
+          <div class="macro-edit-controls">
+            <input id="macro-edit-input" type="number" min="0" step="1" class="set-input" value="${meta.val}" />
+            <button type="button" class="btn-secondary" id="macro-edit-save" style="background:var(--accent);border-color:var(--accent);color:#fff;">Kaydet</button>
+            ${todaySummary.hasCustom[editingMacroKey] ? '<button type="button" class="btn-secondary" id="macro-edit-reset">Sıfırla</button>' : ''}
+          </div>
+        </div>
+      `;
+    })() : ''}
 
     <div class="nutrition-progress-bar">
       <div class="nutrition-progress-meta">
@@ -975,6 +1022,57 @@ function renderNutritionTab() {
       renderNutritionTab();
     });
   });
+
+  document.querySelectorAll('[data-macro-edit]').forEach(box => {
+    box.addEventListener('click', () => {
+      const key = box.dataset.macroEdit;
+      editingMacroKey = editingMacroKey === key ? null : key;
+      renderNutritionTab();
+      const inp = document.getElementById('macro-edit-input');
+      if (inp) { inp.focus(); inp.select(); }
+    });
+  });
+
+  const macroSaveBtn = document.getElementById('macro-edit-save');
+  const macroInput = document.getElementById('macro-edit-input');
+  const saveEditedMacro = () => {
+    if (!editingMacroKey || !macroInput) return;
+    const val = parseInt(macroInput.value, 10);
+    if (!isNaN(val) && val >= 0) {
+      if (!nState.customMacros) nState.customMacros = {};
+      nState.customMacros[editingMacroKey] = val;
+      saveState();
+    }
+    editingMacroKey = null;
+    renderNutritionTab();
+  };
+  if (macroSaveBtn) macroSaveBtn.addEventListener('click', saveEditedMacro);
+  if (macroInput) {
+    macroInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveEditedMacro();
+      if (e.key === 'Escape') { editingMacroKey = null; renderNutritionTab(); }
+    });
+  }
+
+  const macroResetBtn = document.getElementById('macro-edit-reset');
+  if (macroResetBtn) {
+    macroResetBtn.addEventListener('click', () => {
+      if (nState.customMacros && editingMacroKey) {
+        delete nState.customMacros[editingMacroKey];
+        saveState();
+      }
+      editingMacroKey = null;
+      renderNutritionTab();
+    });
+  }
+
+  const macroCancelBtn = document.getElementById('macro-edit-cancel');
+  if (macroCancelBtn) {
+    macroCancelBtn.addEventListener('click', () => {
+      editingMacroKey = null;
+      renderNutritionTab();
+    });
+  }
 }
 
 // ═══════════════════════════════════════════
