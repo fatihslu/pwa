@@ -79,17 +79,17 @@ const ctx2d = energyCanvas ? energyCanvas.getContext('2d') : null;
 const energyNodes = Array.from({ length: 16 }, () => ({
   x: Math.random() * window.innerWidth,
   y: Math.random() * window.innerHeight,
-  vx: (Math.random() - 0.5) * 0.75,
-  vy: (Math.random() - 0.5) * 0.75,
+  vx: (Math.random() - 0.5) * 0.22,
+  vy: (Math.random() - 0.5) * 0.22,
   r: 1.5 + Math.random() * 2,
   phase: Math.random() * Math.PI * 2
 }));
 
 const energyWaves = [
-  { amp: 28, freq: 0.008, speed: 0.022, yRatio: 0.22, phase: 0,   width: 2.6, color: '14, 126, 142' },
-  { amp: 36, freq: 0.006, speed: -0.018, yRatio: 0.45, phase: 1.8, width: 2.2, color: '21, 168, 187' },
-  { amp: 22, freq: 0.011, speed: 0.026, yRatio: 0.68, phase: 3.4, width: 2.0, color: '168, 221, 229' },
-  { amp: 32, freq: 0.007, speed: -0.015, yRatio: 0.85, phase: 5.1, width: 2.4, color: '14, 126, 142' }
+  { amp: 28, freq: 0.008, speed: 0.006,  yRatio: 0.22, phase: 0,   width: 2.6, color: '14, 126, 142' },
+  { amp: 36, freq: 0.006, speed: -0.005, yRatio: 0.45, phase: 1.8, width: 2.2, color: '21, 168, 187' },
+  { amp: 22, freq: 0.011, speed: 0.007,  yRatio: 0.68, phase: 3.4, width: 2.0, color: '168, 221, 229' },
+  { amp: 32, freq: 0.007, speed: -0.004, yRatio: 0.85, phase: 5.1, width: 2.4, color: '14, 126, 142' }
 ];
 
 let energyTick = 0;
@@ -133,7 +133,7 @@ function animateLines() {
     ctx2d.stroke();
 
     // Traveling energy spark along the wave
-    const sparkX = ((energyTick * (w.speed > 0 ? 2.2 : -2.2)) % W + W) % W;
+    const sparkX = ((energyTick * (w.speed > 0 ? 0.65 : -0.65)) % W + W) % W;
     const sparkY = baseY
       + Math.sin(sparkX * w.freq + w.phase) * w.amp
       + Math.cos(sparkX * w.freq * 0.5 - w.phase * 0.7) * (w.amp * 0.45);
@@ -152,7 +152,7 @@ function animateLines() {
     const a = energyNodes[i];
     a.x += a.vx;
     a.y += a.vy;
-    a.phase += 0.04;
+    a.phase += 0.014;
     if (a.x < 0 || a.x > W) a.vx *= -1;
     if (a.y < 0 || a.y > H) a.vy *= -1;
 
