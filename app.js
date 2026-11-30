@@ -448,14 +448,51 @@ function getExerciseSets(dayIdx, exId) {
   return state.workoutLogs[key][exId];
 }
 
-// ── Estimated calorie burn for workout days (simple formula) ──
+// ── Estimated calorie burn for workout days (MET + volume-based formula) ──
+// Formula:
+//   1) Base MET burn: vücut ağırlığı × MET × süre(saat)
+//      Dambıl antrenmanı MET ≈ 5.0 (orta), ısınma/dinlenme dahil gerçekçi süre
+//   2) Volume bonus: her tamamlanan set için (ağırlık kg × tekrar) × 0.07 kcal
+//      Gerçekte kaldırılan yük miktarı toplam harcamayı artırır
+//   3) Dinlenme süresi etkisi: toplam sürenin ~%40'ı aktif, %60'ı dinlenme olarak modellenir
 function estimateCaloriesBurned(dayIdx) {
   const day = WEEKLY_PLAN[dayIdx];
   if (!day || day.isRest) return 0;
+
   const w = (state.profile && state.profile.weight) || 86;
-  // ~5–6 kcal/min for moderate resistance training
   const mins = parseInt(day.duration) || 45;
-  return Math.round(w * 0.065 * mins);
+  const hours = mins / 60;
+
+  // MET: orta yoğunluk dambıl antrenmanı = 5.0
+  // Aktif süre oranı ~%55 (dinlenme aralarını çıkarınca)
+  const MET = 5.0;
+  const activeRatio = 0.55;
+  const baseBurn = Math.round(w * MET * hours * activeRatio);
+
+  // Volume bonus: kayıtlı setlerden gerçek yük hesapla
+  const key = getLogKey(dayIdx);
+  const logs = (state.workoutLogs && state.workoutLogs[key]) || {};
+  let volumeBonus = 0;
+
+  day.exercises.forEach(exId => {
+    const sets = logs[exId] || [];
+    sets.forEach(s => {
+      if (!s.done) return;
+      const kg = parseFloat(s.weight) || 0;
+      const reps = parseInt(s.reps) || 10;
+      // Her dambıl seti: ağırlık × tekrar × 0.08 kcal faktörü
+      volumeBonus += kg * reps * 0.08;
+    });
+  });
+
+  volumeBonus = Math.round(volumeBonus);
+
+  // Isınma bonusu: 4 ısınma hareketi tamamlandıysa +12 kcal
+  const dateStr = getTodayDateStr();
+  const warmupDone = (state.warmupDone && state.warmupDone[dateStr]) || {};
+  const warmupBonus = Object.values(warmupDone).filter(Boolean).length >= 4 ? 12 : 0;
+
+  return baseBurn + volumeBonus + warmupBonus;
 }
 
 // ═══════════════════════════════════════════
